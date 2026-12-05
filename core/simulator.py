@@ -233,6 +233,7 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
         right_main_load_n: float, aero_moment_nm: float, thrust_moment_nm: float,
         load_transfer_moment_nm: float, longitudinal_ground_force_n: float,
         nose_touching: bool, lateral: lateral_control.LateralStepResult | None = None,
+        start: lateral_control.LateralStepResult | None = None,
         lateral_load_transfer_n: float = 0.0,
         is_static_stop: bool = False,
     ) -> None:
@@ -249,7 +250,7 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
         left_main_kgs = left_main_load_n / G_KGS_TO_N
         right_main_kgs = right_main_load_n / G_KGS_TO_N
         main_total_load_kgs = main_total_load_n / G_KGS_TO_N
-        weight_kgs = params.plane_mass_kg
+        weight_kgs = params.plane_mass_kg * G0 / G_KGS_TO_N
         normal_total_kgs = nose_load_kgs + left_main_kgs + right_main_kgs
         lift_minus_weight_kgs = lift_kgs - weight_kgs
         if normal_total_kgs <= 1e-3:
@@ -349,14 +350,14 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
             }
         else:
             lateral_values = {
-                "Y": lateral.y_m,
-                "Vy_lateral": lateral.vy_mps,
+                "Y": start.y_m if start else 0.0,
+                "Vy_lateral": start.vy_mps if start else 0.0,
                 "Beta": lateral.beta_deg,
                 "Beta_raw": lateral.beta_raw_deg,
                 "Beta_used": lateral.beta_used_deg,
                 "Beta_valid": lateral.beta_valid,
-                "Kurs": lateral.heading_deg,
-                "Wz": lateral.yaw_rate_deg_s,
+                "Kurs": start.heading_deg if start else 0.0,
+                "Wz": start.yaw_rate_deg_s if start else 0.0,
                 "Nz": lateral.nz,
                 "rudder_cmd_deg": lateral.rudder_cmd_deg,
                 "rudder_target_deg": lateral.rudder_target_deg,
@@ -384,6 +385,10 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
                 "crosswind_mps": lateral.crosswind_mps,
                 "crosswind_from_text": lateral.crosswind_from_text,
             }
+
+        if is_static_stop and start is not None:
+            # Условная статика сохраняет положение, но не динамику последнего шага.
+            lateral_values.update(Y=start.y_m, Kurs=start.heading_deg)
 
         for key, value in lateral_values.items():
             series[key].append(value)
@@ -482,6 +487,8 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
             if nose_touching and brake_moment_enabled else 0.0
         )
 
+        # Силы относятся к текущему шагу, новые координаты — к следующей строке.
+        start = lateral_result
         lateral_result = lateral_control.compute_lateral_step(
             lateral_state,
             params=params,
@@ -531,7 +538,7 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
             thrust_moment_nm=thrust_moment_nm, load_transfer_moment_nm=load_transfer_moment_nm,
             longitudinal_ground_force_n=longitudinal_ground_force_n,
             nose_touching=nose_touching,
-            lateral=lateral_result,
+            lateral=lateral_result, start=start,
             lateral_load_transfer_n=lateral_load_transfer_n,
         )
 
@@ -540,7 +547,6 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
         time_s += dt
 
     if params.final_static_stop_point_enabled:
-        time_s += dt
         total_normal_force_n = params.plane_mass_kg * G0
         nose_load_n, main_total_load_n, left_main_load_n, right_main_load_n = chassis.compute_post_nose_touch_loads(
             total_normal_force_n, 0.0, 0.0, 0.0, params.plane_mass_kg, params
@@ -564,7 +570,7 @@ def compute_ground_roll(params: SimulationParams) -> tuple[float, dict[str, list
             main_total_load_n=main_total_load_n, left_main_load_n=left_main_load_n,
             right_main_load_n=right_main_load_n, aero_moment_nm=0.0, thrust_moment_nm=0.0,
             load_transfer_moment_nm=0.0, longitudinal_ground_force_n=0.0,
-            nose_touching=True, lateral=lateral_result, is_static_stop=True,
+            nose_touching=True, start=lateral_result, is_static_stop=True,
         )
 
     return distance, series

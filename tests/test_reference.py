@@ -100,7 +100,33 @@ def test_hold_alpha_on_holds_touchdown_angle_then_shortens_run():
     assert abs(d_on - 747.6) < 0.5, d_on
 
 
+def test_crosswind_summary():
+    from math import isclose
+    from ui.compare import run_summary
+
+    for direction, sign in (("слева", 1), ("справа", -1), ("нет", 0)):
+        p = SimulationParams(env_crosswind_speed_mps=15.0, env_crosswind_from=direction)
+        d, s = compute_ground_roll(p)
+        result = run_summary(s, d)
+        assert s["Y"][0] == s["Vy_lateral"][0] == s["Kurs"][0] == 0
+        assert s["Vy_lateral"][-1] == s["Wz"][-1] == s["total_side_force_kgs"][-1] == 0
+        assert isclose(s["lift_kgs"][0], s["weight_kgs"][0])
+        assert isclose(s["normal_total_kgs"][-1], s["weight_kgs"][-1])
+        assert isclose(result["stop_time_s"], 20.8)
+        assert abs(result["peak_y_m"] - sign * 6.11819) < 1e-5
+        assert abs(result["final_y_m"] - sign * 2.73275) < 1e-5
+        if sign:
+            assert isclose(result["peak_time_s"], 11.4)
+            assert abs(result["peak_distance_m"] - 624.95) < 0.01
+        for i in range(len(s["time"]) - 1):
+            dt = p.time_step_s
+            vy = s["Vy_lateral"][i] + s["total_side_force_kgs"][i] * 9.80665 / p.plane_mass_kg * dt
+            assert isclose(s["time"][i + 1] - s["time"][i], dt)
+            assert abs(s["Y"][i + 1] - s["Y"][i] - vy * dt) < 1e-10
+
+
 if __name__ == "__main__":
+    test_crosswind_summary()
     test_auto_touchdown_speed_reference()
     test_manual_touchdown_speed_reference()
     test_factor_increases_speed()

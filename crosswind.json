@@ -1,0 +1,9 @@
+{
+  "format": "aero-preset",
+  "version": 1,
+  "fields": {
+    "plane_mass_kg": "13900",
+    "env_crosswind_speed_mps": "54",
+    "env_crosswind_from": "слева"
+  }
+}
