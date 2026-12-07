@@ -24,7 +24,7 @@ class InputField:
 FIELDS: list[InputField] = [
     # Самолёт
     InputField("Самолёт", "plane_mass_kg", "Масса, кг", "float"),
-    InputField("Самолёт", "plane_max_landing_mass_kg", "Максимальная посадочная масса, кг", "float"),
+    InputField("Самолёт", "plane_max_landing_mass_kg", "Верхняя опорная масса для высоты ЦМ, кг", "float"),
     InputField("Самолёт", "plane_wing_area", "Площадь крыла S, м²", "float"),
     InputField("Самолёт", "plane_touchdown_speed_mps", "Скорость касания, км/ч", "float", display_factor=3.6),
     InputField("Самолёт", "auto_touchdown_speed", "Скорость касания — авто (от α и веса)", "bool"),

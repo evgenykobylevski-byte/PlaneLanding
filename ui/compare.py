@@ -9,15 +9,21 @@ from ui.input_schema import FIELDS
 
 
 def run_summary(series: dict, distance_m: float) -> dict[str, float]:
-    """Четыре числа для карточек окна результатов."""
+    """Итоги по полному ряду до прореживания графиков."""
     times = series.get("time") or [0.0]
     speeds = series.get("speed_kmh") or [0.0]
     lateral = series.get("Y") or []
+    peak = max(range(len(lateral)), key=lambda i: abs(lateral[i]), default=0)
+    peak_y = float(lateral[peak]) if lateral else 0.0
     return {
         "distance_m": float(distance_m),
         "stop_time_s": float(times[-1] if times else 0.0),
         "touchdown_kmh": float(speeds[0] if speeds else 0.0),
-        "max_lateral_m": float(max((abs(v) for v in lateral), default=0.0)),
+        "max_lateral_m": abs(peak_y),
+        "peak_y_m": peak_y,
+        "peak_time_s": float(times[peak]),
+        "peak_distance_m": float(series["distance"][peak]) if series.get("distance") else 0.0,
+        "final_y_m": float(lateral[-1]) if lateral else 0.0,
     }
 
 

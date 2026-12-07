@@ -113,7 +113,7 @@ class ResultsWindow(tk.Toplevel):
         summary.pack(fill="x")
         cards = (
             ("Пробег", f"{current['distance_m']:.1f} м", ACCENT, "distance_m", "м", 1),
-            ("Время до остановки", f"{current['stop_time_s']:.1f} с", TEAL, "stop_time_s", "с", 1),
+            ("Последняя точка", f"{current['stop_time_s']:.1f} с", TEAL, "stop_time_s", "с", 1),
             ("Скорость касания", f"{current['touchdown_kmh']:.1f} км/ч", ORANGE, "touchdown_kmh", "км/ч", 1),
             ("Макс. уход от оси", f"{current['max_lateral_m']:.2f} м", PURPLE, "max_lateral_m", "м", 2),
         )
@@ -124,6 +124,15 @@ class ResultsWindow(tk.Toplevel):
             card = MetricCard(summary, card_title, value_text, accent=accent, delta=delta)
             card.pack(side="left", fill="x", expand=True, padx=(0, 10))
             self.metric_cards.append(card)
+
+        end = "В конце пробега" if self.params.final_static_stop_point_enabled else "В последней строке"
+        info = (
+            f"{end}  Y = {current['final_y_m']:+.2f} м   ·   "
+            f"При макс. |Y|  Y = {current['peak_y_m']:+.2f} м, "
+            f"t = {current['peak_time_s']:.2f} с, S = {current['peak_distance_m']:.1f} м. "
+            "Плюс — вправо от оси ВПП."
+        ) if self.params.lateral_control_enabled else "Боковой канал отключён."
+        ttk.Label(self, text=info, padding=(18, 2, 18, 6), wraplength=820).pack(fill="x")
 
         if self.previous:
             diff_bar = ttk.Frame(self, padding=(18, 0, 18, 8))
